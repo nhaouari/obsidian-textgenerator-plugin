@@ -1213,6 +1213,16 @@ const AI_MODELS: Record<
     isThinking: true,
     inputOptions: { images: true, videos: true },
   },
+  [MINIMAX_MODELS.m4]: {
+    encoding: "cl100k_base",
+    prices: MINIMAX_PRICING[MINIMAX_MODELS.m4].prices,
+    cachePrices: MINIMAX_PRICING[MINIMAX_MODELS.m4].cachePrices,
+    maxTokens: MINIMAX_PRICING[MINIMAX_MODELS.m4].contextWindow,
+    maxOutputTokens: MINIMAX_PRICING[MINIMAX_MODELS.m4].maxOutputTokens,
+    llm: ["MiniMax OpenAI (Langchain)", "MiniMax Anthropic (Langchain)"],
+    isThinking: true,
+    inputOptions: { images: true, videos: true },
+  },
   [MINIMAX_MODELS.m3]: {
     encoding: "cl100k_base",
     prices: MINIMAX_PRICING[MINIMAX_MODELS.m3].tiers[0].prices,

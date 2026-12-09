@@ -2,6 +2,7 @@ import type { Message } from "../../types";
 
 export const MINIMAX_MODELS = {
   flash: "MiniMax-M3.1-Flash",
+  m4: "MiniMax-M4",
   m3: "MiniMax-M3",
   m27: "MiniMax-M2.7",
 } as const;
@@ -32,7 +33,7 @@ export function filterMiniMaxModelChoices(
   const together = providerId === "Together AI (Langchain)";
   if (!direct && !together) return models;
   const current = direct
-    ? [MINIMAX_MODELS.flash, MINIMAX_MODELS.m3]
+    ? [MINIMAX_MODELS.flash, MINIMAX_MODELS.m4, MINIMAX_MODELS.m3]
     : ["MiniMaxAI/MiniMax-M3"];
   const choices = models.filter(
     (model) =>
@@ -91,6 +92,12 @@ export const MINIMAX_PRICING = {
     prices: { prompt: 0.00015, completion: 0.0006 },
     cachePrices: { read: 0.000015, write: null },
   },
+  [MINIMAX_MODELS.m4]: {
+    contextWindow: 1_000_000,
+    maxOutputTokens: 262_144,
+    prices: { prompt: 0.0008, completion: 0.0031 },
+    cachePrices: { read: 0.00005, write: null },
+  },
   [MINIMAX_MODELS.m3]: {
     contextWindow: 1_000_000,
     maxOutputTokens: 1_000_000,
@@ -143,7 +150,7 @@ export function getMiniMaxModelKwargs(
   protocol: MiniMaxProtocol = "openai",
   effort?: string
 ) {
-  if (model === MINIMAX_MODELS.flash) {
+  if (model === MINIMAX_MODELS.flash || model === MINIMAX_MODELS.m4) {
     const kwargs = { ...modelKwargs };
     const outputConfig = (kwargs.output_config || {}) as Record<
       string,
@@ -155,7 +162,7 @@ export function getMiniMaxModelKwargs(
       "max";
     if (!MINIMAX_EFFORTS.includes(reasoningEffort as MiniMaxEffort)) {
       throw new Error(
-        "MiniMax-M3.1-Flash effort must be low, medium, high, xhigh, or max"
+        `${model} effort must be low, medium, high, xhigh, or max`
       );
     }
     delete kwargs.service_tier;
@@ -202,7 +209,12 @@ export function calculateMiniMaxPrice(
     );
   }
 
-  if (model !== MINIMAX_MODELS.m27 && model !== MINIMAX_MODELS.flash) return 0;
+  if (
+    model !== MINIMAX_MODELS.m27 &&
+    model !== MINIMAX_MODELS.flash &&
+    model !== MINIMAX_MODELS.m4
+  )
+    return 0;
 
   const prices = MINIMAX_PRICING[model].prices;
   return (

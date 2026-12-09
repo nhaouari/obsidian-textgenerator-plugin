@@ -64,9 +64,10 @@ function MiniMaxSettings({
   const config = (global.plugin.settings.LLMProviderOptions[id] ??= {
     ...defaultValues,
   });
-  const isM3 = (config.model || defaultValues.model) === MINIMAX_MODELS.m3;
-  const isFlash =
-    (config.model || defaultValues.model) === MINIMAX_MODELS.flash;
+  const model = config.model || defaultValues.model;
+  const isM3 = model === MINIMAX_MODELS.m3;
+  const hasReasoningEffort =
+    model === MINIMAX_MODELS.flash || model === MINIMAX_MODELS.m4;
 
   return (
     <>
@@ -132,10 +133,10 @@ function MiniMaxSettings({
         config={config}
       />
 
-      {isFlash && (
+      {hasReasoningEffort && (
         <SettingItem
           name="Reasoning Effort"
-          description="Flash always uses adaptive thinking."
+          description="This model always uses adaptive thinking."
           register={props.register}
           sectionId={props.sectionId}
         >

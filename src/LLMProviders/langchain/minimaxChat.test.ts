@@ -188,6 +188,7 @@ describe("MiniMax provider HTTP boundary", () => {
       const provider = new Provider({ plugin });
       expect(provider.getModels().map((model) => model.id)).toEqual([
         MINIMAX_MODELS.flash,
+        MINIMAX_MODELS.m4,
         MINIMAX_MODELS.m3,
       ]);
     }
@@ -241,12 +242,17 @@ describe("MiniMax provider HTTP boundary", () => {
     }
   );
 
-  it.each(["openai", "anthropic"] as const)(
-    "serializes every Flash effort and removes stale M3 settings in %s",
-    async (protocol) => {
+  it.each([
+    ["openai", MINIMAX_MODELS.flash],
+    ["anthropic", MINIMAX_MODELS.flash],
+    ["openai", MINIMAX_MODELS.m4],
+    ["anthropic", MINIMAX_MODELS.m4],
+  ] as const)(
+    "serializes effort in %s for %s and removes stale M3 settings",
+    async (protocol, model) => {
       for (const effort of MINIMAX_EFFORTS) {
         const { body } = await captureRequest(protocol, {
-          model: MINIMAX_MODELS.flash,
+          model,
           thinkingMode: "disabled",
           serviceTier: "priority",
           minimaxReasoningEffort: effort,
@@ -293,6 +299,8 @@ describe("MiniMax provider HTTP boundary", () => {
   it.each([
     ["openai", MINIMAX_MODELS.flash],
     ["anthropic", MINIMAX_MODELS.flash],
+    ["openai", MINIMAX_MODELS.m4],
+    ["anthropic", MINIMAX_MODELS.m4],
     ["openai", MINIMAX_MODELS.m3],
     ["anthropic", MINIMAX_MODELS.m3],
   ] as const)(

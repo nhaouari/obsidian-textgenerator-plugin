@@ -18,6 +18,7 @@ describe("MiniMax provider configuration", () => {
   it("offers Flash first and M3 while retaining an explicit saved choice", () => {
     const models = [
       MINIMAX_MODELS.m27,
+      MINIMAX_MODELS.m4,
       MINIMAX_MODELS.m3,
       MINIMAX_MODELS.flash,
     ];
@@ -27,11 +28,17 @@ describe("MiniMax provider configuration", () => {
     ]) {
       expect(filterMiniMaxModelChoices(models, provider)).toEqual([
         MINIMAX_MODELS.flash,
+        MINIMAX_MODELS.m4,
         MINIMAX_MODELS.m3,
       ]);
       expect(
         filterMiniMaxModelChoices(models, provider, MINIMAX_MODELS.m27)
-      ).toEqual([MINIMAX_MODELS.flash, MINIMAX_MODELS.m3, MINIMAX_MODELS.m27]);
+      ).toEqual([
+        MINIMAX_MODELS.flash,
+        MINIMAX_MODELS.m4,
+        MINIMAX_MODELS.m3,
+        MINIMAX_MODELS.m27,
+      ]);
       expect(filterMiniMaxModelChoices(models, provider, "custom")).toContain(
         "custom"
       );
@@ -40,11 +47,20 @@ describe("MiniMax provider configuration", () => {
           [...models, "abab6.5s-chat", "non-MiniMax"],
           provider
         )
-      ).toEqual([MINIMAX_MODELS.flash, MINIMAX_MODELS.m3, "non-MiniMax"]);
+      ).toEqual([
+        MINIMAX_MODELS.flash,
+        MINIMAX_MODELS.m4,
+        MINIMAX_MODELS.m3,
+        "non-MiniMax",
+      ]);
       const catalog = Object.entries(AI_MODELS)
         .filter(([, value]) => value.llm.includes(provider as any))
         .map(([id]) => id);
-      expect(catalog).toEqual([MINIMAX_MODELS.flash, MINIMAX_MODELS.m3]);
+      expect(catalog).toEqual([
+        MINIMAX_MODELS.flash,
+        MINIMAX_MODELS.m4,
+        MINIMAX_MODELS.m3,
+      ]);
     }
   });
 
@@ -82,6 +98,17 @@ describe("MiniMax provider configuration", () => {
     expect(
       calculateMiniMaxPrice(1_000_000, 1_000, MINIMAX_MODELS.flash)
     ).toBeCloseTo(0.1506);
+  });
+
+  it("records the M4 context, output limit and per-thousand-token prices", () => {
+    expect(AI_MODELS[MINIMAX_MODELS.m4]).toMatchObject({
+      maxTokens: 1_000_000,
+      maxOutputTokens: 262_144,
+      cachePrices: { read: 0.00005, write: null },
+    });
+    expect(
+      calculateMiniMaxPrice(1_000_000, 1_000_000, MINIMAX_MODELS.m4)
+    ).toBeCloseTo(3.9);
   });
 
   it("rejects unsupported Flash effort and preserves explicit legacy kwargs", () => {
