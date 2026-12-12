@@ -10,6 +10,11 @@ import { Dropdown, fetchWithoutCORS, Input, Message, SettingItem, useGlobal } fr
 
 import type { AnthropicInput } from "@langchain/anthropic";
 import { HeaderEditor, ModelsHandler } from "../utils";
+import {
+  ANTHROPIC_EFFORT_LEVELS,
+  getAnthropicModelTraits,
+  getAnthropicThinkingOptions,
+} from "./anthropicThinking";
 
 const logger = debug("textgenerator:llmProvider:chatanthropic");
 
@@ -55,13 +60,18 @@ export default class LangchainChatAnthropicProvider
       options.otherOptions?.thinkingBudget ||
       default_values.thinkingBudget;
 
-    // Build thinking config if enabled
-    const thinkingConfig = enableThinking ? {
-      thinking: {
-        type: "enabled" as const,
-        budget_tokens: thinkingBudget,
-      },
-    } : {};
+    const effort = options.effort || options.otherOptions?.effort;
+
+    // `thinking`, `outputConfig` and `temperature` must be top-level ChatAnthropic
+    // fields: @langchain/anthropic ignores `modelKwargs`, and without `thinking`
+    // it sends `{ type: "disabled" }`, which newer models reject.
+    const thinkingOptions = getAnthropicThinkingOptions({
+      model: options.model,
+      enableThinking,
+      thinkingBudget,
+      effort,
+      temperature: options.temperature,
+    });
 
     return this.cleanConfig({
       anthropicApiKey: options.api_key,
@@ -69,13 +79,10 @@ export default class LangchainChatAnthropicProvider
       // stopSequences: options.stop,
 
       // ------------Necessary stuff--------------
-      modelKwargs: {
-        ...options.modelKwargs,
-        ...thinkingConfig,
-      },
+      modelKwargs: options.modelKwargs,
       modelName: options.model,
       maxTokens: options.max_tokens,
-      temperature: enableThinking ? 1 : options.temperature, // Temperature must be 1 for thinking models
+      ...thinkingOptions,
       frequencyPenalty: +options.frequency_penalty || 0,
       presencePenalty: +options.presence_penalty || 0,
       n: options.n,
@@ -104,9 +111,14 @@ export default class LangchainChatAnthropicProvider
 
     const config = (global.plugin.settings.LLMProviderOptions[id] ??= { ...props.self.default_values });
 
-    // Check if current model is a thinking model (Claude 4)
-    const isThinkingModel = config.model?.includes("claude-opus-4") ||
+    const { thinkingStyle } = getAnthropicModelTraits(config.model);
+
+    // Check if current model is a thinking model (Claude 4 and later)
+    const isThinkingModel = thinkingStyle !== "budget" ||
+      config.model?.includes("claude-opus-4") ||
       config.model?.includes("claude-sonnet-4");
+    const canDisableThinking = thinkingStyle !== "adaptive-only";
+    const thinkingOn = !canDisableThinking || !!config.enableThinking;
 
     return (
       <>
@@ -196,24 +208,49 @@ export default class LangchainChatAnthropicProvider
         {isThinkingModel && (
           <>
             <div className="plug-tg-text-lg plug-tg-opacity-70 plug-tg-mt-4">Extended Thinking</div>
-            <SettingItem
-              name="Enable Extended Thinking"
-              description="Allows Claude to think through complex problems step by step"
-              register={props.register}
-              sectionId={props.sectionId}
-            >
-              <Input
-                type="checkbox"
-                value={config.enableThinking ? "true" : "false"}
-                setValue={async (value) => {
-                  config.enableThinking = value === "true";
-                  global.triggerReload();
-                  await global.plugin.saveSettings();
-                }}
-              />
-            </SettingItem>
+            {canDisableThinking && (
+              <SettingItem
+                name="Enable Extended Thinking"
+                description="Allows Claude to think through complex problems step by step"
+                register={props.register}
+                sectionId={props.sectionId}
+              >
+                <Input
+                  type="checkbox"
+                  value={config.enableThinking ? "true" : "false"}
+                  setValue={async (value) => {
+                    config.enableThinking = value === "true";
+                    global.triggerReload();
+                    await global.plugin.saveSettings();
+                  }}
+                />
+              </SettingItem>
+            )}
 
-            {config.enableThinking && (
+            {thinkingOn && thinkingStyle !== "budget" && (
+              <SettingItem
+                name="Effort"
+                description={
+                  canDisableThinking
+                    ? "How much Claude thinks (adaptive thinking). Leave on \"model default\" to use the model's default."
+                    : "This model always thinks; effort controls how much. Leave on \"model default\" to use the model's default."
+                }
+                register={props.register}
+                sectionId={props.sectionId}
+              >
+                <Dropdown
+                  value={config.effort || "model default"}
+                  values={["model default", ...ANTHROPIC_EFFORT_LEVELS]}
+                  setValue={async (value) => {
+                    config.effort = value === "model default" ? undefined : value;
+                    global.triggerReload();
+                    await global.plugin.saveSettings();
+                  }}
+                />
+              </SettingItem>
+            )}
+
+            {config.enableThinking && thinkingStyle === "budget" && (
               <SettingItem
                 name="Thinking Budget"
                 description="Maximum tokens for the thinking process (1,024 - 100,000)"

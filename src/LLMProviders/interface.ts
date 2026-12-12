@@ -87,6 +87,8 @@ export interface LLMConfig {
   reasoningEffort?: "low" | "medium" | "high";
   /** Manual override: treat this model as a thinking/reasoning model regardless of auto-detection */
   isThinkingModel?: boolean;
+  /** Anthropic effort (`output_config.effort`) for adaptive-thinking models */
+  effort?: "low" | "medium" | "high" | "xhigh" | "max";
   /** Thinking mode for models that support adaptive and disabled modes */
   thinkingMode?: "adaptive" | "disabled";
   /** Request admission tier for providers that support tier selection */
